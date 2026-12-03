@@ -122,12 +122,19 @@
     });
   }
 
-  function showError(message) {
+  function showError(message, retry) {
     document.body.dataset.theme = "plain";
     $("hero-kicker").textContent = "";
-    $("hero-title").textContent = "カレンダーが見つかりません";
+    $("hero-title").textContent = retry ? "読み込めませんでした" : "カレンダーが見つかりません";
     $("hero-group").textContent = message;
     document.querySelectorAll(".panel").forEach((el) => (el.hidden = true));
+    document.body.classList.remove("is-loading");
+    if (retry) {
+      // the home-screen app has no reload button of its own
+      const btn = Object.assign(document.createElement("button"), { type: "button", className: "btn retry", textContent: "再読み込み" });
+      btn.addEventListener("click", () => location.reload());
+      $("hero-group").after(btn);
+    }
   }
 
   // ---- Boot: cached settings render at once; fetched ones replace them (reloading if they changed) ----
@@ -144,7 +151,7 @@
       writeStorage(CONFIG_CACHE, text);
       start(config, text);
     } catch {
-      showError("通信できませんでした。少し待ってから開き直してください");
+      showError("通信できませんでした。電波のよい所でもう一度お試しください", true);
     }
   }
 
@@ -246,7 +253,8 @@
         el.lastChild.textContent = MARKS[m] || "–";
       });
       const each = PEOPLE.map((p) => `${p.name}${MARKS[getAnswer(answers, date, p.id)] || "未入力"}`).join("、");
-      cell.setAttribute("aria-label", `${cell.dataset.label}：${SUMMARY_LABEL[sum]}（${each}）`);
+      // read aloud instead of the visual bits (which are aria-hidden), so the name matches what a screen reader says
+      cell.querySelector(".sr-only").textContent = `${cell.dataset.label}：${SUMMARY_LABEL[sum]}（${each}）`;
     }
 
     function dayCell(y, m, d, weekday, isToday) {
@@ -268,7 +276,7 @@
       }
       if (cell.dataset.date === selectedDate) cell.classList.add("is-selected");
       cell.innerHTML =
-        `<span class="day-num">${d}</span>` +
+        `<span class="sr-only"></span><span class="day-num" aria-hidden="true">${d}</span>` +
         (note ? `<span class="day-holiday" aria-hidden="true">${note}</span>` : "") +
         `<span class="day-sum" aria-hidden="true"></span>` +
         `<span class="day-people" aria-hidden="true">${PEOPLE.map((p) =>
@@ -670,10 +678,13 @@
 
     const names = config.months.map((ym) => `${Number(ym.slice(5))}月`).join("・");
     document.title = config.title ? `${config.title}｜${names}の予定` : `${names}の予定`;
+    // the name under the home-screen icon
+    document.querySelector('meta[name="apple-mobile-web-app-title"]').content = config.title || `${names}の予定`;
     if (config.months.some((ym) => ym.endsWith("-12"))) makeSnow();
     renderTabs();
     renderPickers();
     render();
+    document.body.classList.remove("is-loading");
     pull();
   }
 
@@ -722,6 +733,11 @@
         `animation-delay:-${(Math.random() * 18).toFixed(1)}s,-${(Math.random() * 3).toFixed(1)}s;opacity:${(0.35 + Math.random() * 0.5).toFixed(2)}"></span>`);
     }
     $("snow").innerHTML = flakes.join("");
+  }
+
+  // Offline start for the home-screen app (see sw.js)
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
   boot();

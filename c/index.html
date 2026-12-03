@@ -7,16 +7,23 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="予定調整 — 日付ごとに ○・△・✕ を入力すると、みんなの結果を自動で表示します。">
   <title>予定調整</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✨%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="予定">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Shippori+Mincho:wght@600;700&display=swap">
-  <link rel="stylesheet" href="calendar.css?v=20261203c">
-  <script src="../holidays.js?v=20261203c" defer></script>
-  <script src="textdb.js?v=20261203c" defer></script>
-  <script src="calendar.js?v=20261203c" defer></script>
+  <!-- heading fonts: loaded without blocking the first paint (system fonts show until they arrive) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Shippori+Mincho:wght@600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="calendar.css?v=20261203g">
+  <script src="../holidays.js?v=20261203g" defer></script>
+  <script src="textdb.js?v=20261203g" defer></script>
+  <script src="calendar.js?v=20261203g" defer></script>
 </head>
-<body data-theme="plain">
+<body data-theme="plain" class="is-loading">
   <div id="snow" class="snow" aria-hidden="true"></div>
 
   <main class="page">
@@ -58,7 +65,7 @@
           <button type="button" class="btn" data-bulk="all">全日</button>
           <button type="button" class="btn" data-bulk="weekday">平日</button>
           <button type="button" class="btn" data-bulk="weekend">土日祝</button>
-          <button type="button" class="btn" data-bulk="empty">残りを全部</button>
+          <button type="button" class="btn" data-bulk="empty">残り全部</button>
         </div>
         <button type="button" class="btn btn--quiet" id="undo" disabled>↶ ひとつ戻す</button>
       </div>

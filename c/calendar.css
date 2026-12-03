@@ -302,7 +302,8 @@ button {
 /* name picker: colour dot + underline in the person's colour */
 .segmented--people { flex-wrap: wrap; }
 .segmented--people.is-many button { flex: 1 1 calc(25% - 4px); min-width: 0; }
-.segmented--people.is-many button[data-person=""] { flex-basis: 100%; min-height: 38px; }
+.segmented--people.is-many button[data-person=""] { flex-basis: 100%; min-height: 44px; }
+.segmented--people button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .segmented--people button[data-person=""] { font-size: 0.85rem; font-weight: 600; }
 .segmented--people button[style]::before {
   content: "";
@@ -444,7 +445,7 @@ button {
   border-radius: 2px;
 }
 
-.tab-year { font-family: var(--latin); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.85; }
+.tab-year { font-family: var(--latin); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; }
 .tab-main { font-size: 1.45rem; font-weight: 700; }
 .tab-sub { font-family: var(--latin); font-size: 0.9rem; font-style: italic; font-weight: 600; opacity: 0.9; }
 
@@ -757,5 +758,37 @@ button {
 }
 
 .nowrap { white-space: nowrap; }
+
+/* until the calendar is filled in, show nothing rather than an empty layout that then jumps */
+body.is-loading .page { visibility: hidden; animation: reveal 0s 4s forwards; } /* never stay hidden if a script fails */
+@keyframes reveal { to { visibility: visible; } }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.retry { display: block; margin: 16px auto 0; min-width: 10em; }
+
+/* no long-press callout or text selection while painting days */
+.grid { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* small phones (iPhone SE / mini width and below) */
+@media (max-width: 375px) {
+  .page { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .calendar { padding: 10px 5px; }
+  .brushbar { margin: -10px -5px 10px; }
+  .grid { gap: 2px; }
+  .day, .day-blank { min-height: 74px; }
+  .day-sum { font-size: 1.4rem; }
+  .bulk .btn { font-size: 0.85rem; }
+  .segmented--people.is-many button { flex-basis: calc(50% - 4px); }
+  .hero-title { font-size: 1.55rem; }
+  .month-tabs button { min-height: 58px; }
+  .tab-main { font-size: 1.3rem; }
+}
 .day-people[hidden] { display: grid !important; visibility: hidden; } /* keep cell height steady */
 .toast { white-space: nowrap; }
