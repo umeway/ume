@@ -549,7 +549,9 @@ button {
 /* fade the other two people so mine stands out */
 body[data-person="u"] .day-person:not([data-person="u"]),
 body[data-person="t"] .day-person:not([data-person="t"]),
-body[data-person="n"] .day-person:not([data-person="n"]) { opacity: 0.4; }
+body[data-person="n"] .day-person:not([data-person="n"]),
+body[data-person="h"] .day-person:not([data-person="h"]),
+body[data-person="s"] .day-person:not([data-person="s"]) { opacity: 0.4; }
 
 /* ---- One-line key under the calendar (view mode) ---- */
 .key {

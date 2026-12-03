@@ -3,7 +3,9 @@
 "use strict";
 
 (() => {
-  const PEOPLE = [
+  // A page can override the people and the shared storage via window.CALENDAR_CONFIG (see /hina/)
+  const CONFIG = window.CALENDAR_CONFIG || {};
+  const PEOPLE = CONFIG.people || [
     { id: "u", name: "梅田", color: "#b23a6f" }, // 紅梅
     { id: "t", name: "辻高", color: "#2d4f8a" }, // 藍
     { id: "n", name: "典子", color: "#6e4a9e" }, // 藤
@@ -30,10 +32,11 @@
     "2027-01-02": { kind: "plum", label: "三が日" },
     "2027-01-03": { kind: "plum", label: "三が日" },
   };
-  const STORAGE_KEY = "ume-calendar:answers"; // { "YYYY-MM-DD": { u: "o", t: "a", n: "x" } }
-  const PERSON_KEY = "ume-calendar:person";
+  const STORAGE_PREFIX = CONFIG.storagePrefix || "ume-calendar";
+  const STORAGE_KEY = `${STORAGE_PREFIX}:answers`; // { "YYYY-MM-DD": { u: "o", t: "a", n: "x" } }
+  const PERSON_KEY = `${STORAGE_PREFIX}:person`;
   const TEXTDB = "https://textdb.online";
-  const SHARED_KEY = "ume-cal-7Qm2Vx9LpR4sKd8Hn3Wt"; // one textdb value shared by everyone
+  const SHARED_KEY = CONFIG.sharedKey || "ume-cal-7Qm2Vx9LpR4sKd8Hn3Wt"; // one textdb value shared by everyone
   const POLL_MS = 15000;
 
   const $ = (id) => document.getElementById(id);
