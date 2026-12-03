@@ -27,17 +27,8 @@
     { id: "", label: "空白" },
   ];
   const WEEKDAYS = "月火水木金土日";
-  const MONTH_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  // Small ornaments on special days ("MM-DD", any year)
-  const SPECIALS = {
-    "12-24": { kind: "star", label: "クリスマスイブ" },
-    "12-25": { kind: "star", label: "クリスマス" },
-    "12-31": { kind: "bell", label: "大晦日" },
-    "01-01": { kind: "sun", label: "" },
-    "01-02": { kind: "plum", label: "三が日" },
-    "01-03": { kind: "plum", label: "三が日" },
-  };
   const SUMMARY_MARK = { best: "◎", maybe: "△", no: "✕", wait: "–" };
+  const SUMMARY_SHORT = { best: "全員OK", maybe: "△あり", no: "✕あり", wait: "未入力あり" };
   const SUMMARY_LABEL = { best: "全員参加できる", maybe: "△あり", no: "✕あり", wait: "未入力あり", "": "未入力" };
 
   const $ = (id) => document.getElementById(id);
@@ -105,20 +96,14 @@
     }
   }
 
+  const PLAIN = { id: "plain", kicker: "", tabSub: "", color: "#f3f2ee", specials: () => ({}) };
+
   function buildMonths(months) {
     return months.map((ym) => {
       const y = Number(ym.slice(0, 4));
       const m = Number(ym.slice(5)) - 1;
-      // December and January keep their festive themes; every other month uses the plain one
-      const theme = m === 11 ? "xmas" : m === 0 ? "newyear" : "plain";
-      return {
-        y, m, theme,
-        tab: `${m + 1}月`,
-        tabSub: theme === "xmas" ? "Christmas" : theme === "newyear" ? "お正月" : MONTH_EN[m],
-        kicker: theme === "xmas" ? "Merry Christmas" : theme === "newyear" ? "謹賀新年" : String(y),
-        title: `${m + 1}月の予定`,
-        color: theme === "xmas" ? "#0e2a22" : theme === "newyear" ? "#f6f0e4" : "#f3f2ee",
-      };
+      const theme = (window.UmeThemes && window.UmeThemes[m + 1]) || PLAIN;
+      return { y, m, theme, tab: `${m + 1}月`, title: `${m + 1}月の予定`, specials: theme.specials(y) };
     });
   }
 
@@ -144,18 +129,20 @@
     const cached = cleanConfig(parseJSON(cachedText));
     if (cached) return start(cached, cachedText);
     try {
-      const raw = await fetchKey(CONFIG_KEY);
+      // index.html already started this request in <head> (first visit only), so it overlaps loading the scripts
+      const early = window.__umeConfig && (await window.__umeConfig.catch(() => null));
+      const raw = early != null ? parseJSON(early || "{}") : await fetchKey(CONFIG_KEY);
       const config = cleanConfig(raw);
       if (!config) return showError("リンクを確認してください");
       const text = JSON.stringify(raw);
       writeStorage(CONFIG_CACHE, text);
-      start(config, text);
+      start(config, text, true);
     } catch {
       showError("通信できませんでした。電波のよい所でもう一度お試しください", true);
     }
   }
 
-  function start(config, configText) {
+  function start(config, configText, freshConfig = false) {
     const PEOPLE = config.people;
     const MONTHS = buildMonths(config.months);
     const person = (id) => PEOPLE.find((p) => p.id === id);
@@ -188,6 +175,8 @@
     let writeGen = 0; // bumped on every edit so a refresh that started earlier is discarded
     let pullSeq = 0; // only the newest refresh may apply
     let writeQueue = Promise.resolve(); // one write at a time so writes don't overwrite each other
+    let pullCount = freshConfig ? 1 : 0; // settings fetched a moment ago: the first refresh needn't check them again
+    const configRaw = parseJSON(configText); // what "unchanged settings" looks like
 
     // Keep only valid { date: { person: mark } } entries from untrusted data
     function onlyAnswers(data) {
@@ -263,7 +252,7 @@
       cell.type = "button";
       cell.className = "day";
       cell.dataset.date = dateKey(y, m, d);
-      const special = SPECIALS[cell.dataset.date.slice(5)];
+      const special = current().specials[cell.dataset.date.slice(5)];
       const note = [holiday, special && special.label].filter(Boolean).join(" ");
       cell.dataset.label = `${m + 1}月${d}日（${WEEKDAYS[weekday]}）${note ? ` ${note}` : ""}`;
       if (special) cell.classList.add("is-special", `is-special-${special.kind}`);
@@ -277,7 +266,8 @@
       if (cell.dataset.date === selectedDate) cell.classList.add("is-selected");
       cell.innerHTML =
         `<span class="sr-only"></span><span class="day-num" aria-hidden="true">${d}</span>` +
-        (note ? `<span class="day-holiday" aria-hidden="true">${note}</span>` : "") +
+        // public holidays read red; other days of note (クリスマス, 七夕 …) stay neutral so they don't look like days off
+        (note ? `<span class="day-holiday${holiday ? "" : " is-event"}" aria-hidden="true">${note}</span>` : "") +
         `<span class="day-sum" aria-hidden="true"></span>` +
         `<span class="day-people" aria-hidden="true">${PEOPLE.map((p) =>
           `<span class="day-person" data-person="${p.id}"><i>${escapeHTML(p.short)}</i><b></b></span>`).join("")}</span>`;
@@ -312,7 +302,7 @@
     function renderSummary() {
       const days = [...grid.querySelectorAll(".day")];
       const sums = days.map((c) => summarize(c.dataset.date));
-      const fmt = (kind) => days.filter((_, i) => sums[i] === kind).map((c) => `${Number(c.dataset.date.slice(8))}日`).join("・");
+      const fmt = (kind) => days.filter((_, i) => sums[i] === kind).map((c) => `<span class="nowrap">${Number(c.dataset.date.slice(8))}日</span>`).join("・");
       const lines = [];
       if (sums.includes("best")) lines.push(`◎ ${fmt("best")}`);
       if (sums.includes("maybe")) lines.push(`△ ${fmt("maybe")}`);
@@ -350,7 +340,7 @@
       detail.hidden = false;
       detail.innerHTML =
         `<p class="detail-head"><b>${escapeHTML(cell.dataset.label)}</b>` +
-        (sum ? `<span class="sum sum--${sum}">${SUMMARY_MARK[sum]}</span>` : "") + `</p>` +
+        (sum ? `<span class="sum sum--${sum}">${SUMMARY_MARK[sum]} ${SUMMARY_SHORT[sum]}</span>` : "") + `</p>` +
         `<ul class="detail-list">${PEOPLE.map((p) => {
           const m = getAnswer(answers, selectedDate, p.id);
           return `<li><span>${escapeHTML(p.name)}</span><b class="mark mark--${m || "none"}">${MARKS[m] || "未入力"}</b></li>`;
@@ -391,6 +381,8 @@
       undoStack = [];
       undoBtn.disabled = true;
       applyPerson();
+      // straight to the days: the hero and pickers above take most of a phone screen
+      if (me) document.querySelector(".calendar").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
 
     $("brushes").addEventListener("click", (e) => {
@@ -523,7 +515,7 @@
     const isCalendarKey = (key) => key === config.answersKey; // { date: { who: mark } }; personal keys are { date: mark }
 
     function setSyncStatus(ok) {
-      syncStatus.textContent = ok && !hasUnsynced() ? "" : "オフライン：変更はこの端末に保存し、つながり次第送ります";
+      syncStatus.textContent = ok && !hasUnsynced() ? "" : "オフライン：この端末に保存中。つながり次第送ります";
     }
 
     // Everyone's answers from all their keys. A key that can't be read keeps what's on screen for its people.
@@ -612,7 +604,8 @@
       if (hasUnsynced()) return flush(); // retry earlier failed writes first
       const seq = ++pullSeq;
       const gen = writeGen;
-      const [all, rawConfig] = await Promise.all([fetchAll(), fetchKey(CONFIG_KEY).catch(() => null)]);
+      const withConfig = pullCount++ % 4 === 0; // settings change rarely: check them every minute, answers every 15 s
+      const [all, rawConfig] = await Promise.all([fetchAll(), withConfig ? fetchKey(CONFIG_KEY).catch(() => null) : configRaw]);
       if (seq !== pullSeq || gen !== writeGen || pending || stroke) return;
       // Settings changed on /new/: start over with the new ones (nothing is unsaved at this point).
       // Only reload once the new settings are stored, or every load would see the old ones and loop.
@@ -632,26 +625,34 @@
       $("months").classList.toggle("is-scroll", scroll);
       $("months").innerHTML = MONTHS.map((mo, i) =>
         `<button type="button" role="tab" data-index="${i}" aria-selected="${i === monthIndex}">` +
-        `<span class="tab-year">${mo.y}</span><span class="tab-main">${mo.tab}</span><span class="tab-sub">${mo.tabSub}</span></button>`).join("");
+        `<span class="tab-year">${mo.y}</span><span class="tab-main">${mo.tab}</span><span class="tab-sub">${mo.theme.tabSub}</span></button>`).join("");
     }
 
     function applyTheme() {
       const mo = current();
-      document.body.dataset.theme = mo.theme;
-      document.querySelector('meta[name="theme-color"]').content = mo.color;
-      $("hero-kicker").textContent = mo.kicker;
+      const t = mo.theme;
+      document.body.dataset.theme = t.id;
+      writeStorage("ume:theme", t.id); // index.html paints this background before the scripts run
+      document.querySelector('meta[name="theme-color"]').content = t.color;
+      $("hero-kicker").textContent = t.kicker;
+      $("hero-kicker").classList.toggle("is-latin", Boolean(t.kickerLatin));
       $("hero-title").textContent = mo.title;
       $("hero-group").textContent = config.title;
-      $("hero-art").innerHTML = mo.theme === "xmas" ? wreathSvg() : mo.theme === "newyear" ? sunriseSvg() : "";
-      $("hero-art").hidden = mo.theme === "plain";
+      $("hero-art").innerHTML = t.art ? t.art() : "";
+      $("hero-art").hidden = !t.art;
       $("months").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.index) === monthIndex)));
-      const tab = $("months").querySelector('[aria-selected="true"]');
-      if (MONTHS.length >= SCROLL_TABS_FROM && tab) {
-        const box = $("months");
-        box.scrollLeft = tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2; // centre it without scrolling the page
-      }
-      $("snow").hidden = mo.theme !== "xmas";
+      centreTab();
+      makeParticles(t.particles);
     }
+
+    // keep the current month's tab in the middle of the scrolling row (also after rotating the phone)
+    function centreTab() {
+      const box = $("months");
+      const tab = box.querySelector('[aria-selected="true"]');
+      if (MONTHS.length < SCROLL_TABS_FROM || !tab) return;
+      box.scrollLeft = tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2; // without scrolling the page
+    }
+    window.addEventListener("resize", centreTab);
 
     $("months").addEventListener("click", (e) => {
       const btn = e.target.closest("button");
@@ -673,14 +674,13 @@
     }
 
     document.addEventListener("visibilitychange", wake);
-    window.addEventListener("pageshow", wake); // Safari restores pages from its back/forward cache
+    window.addEventListener("pageshow", (e) => { if (e.persisted) wake(); }); // Safari's back/forward cache
     setInterval(wake, POLL_MS);
 
     const names = config.months.map((ym) => `${Number(ym.slice(5))}月`).join("・");
     document.title = config.title ? `${config.title}｜${names}の予定` : `${names}の予定`;
     // the name under the home-screen icon
     document.querySelector('meta[name="apple-mobile-web-app-title"]').content = config.title || `${names}の予定`;
-    if (config.months.some((ym) => ym.endsWith("-12"))) makeSnow();
     renderTabs();
     renderPickers();
     render();
@@ -688,56 +688,29 @@
     pull();
   }
 
-  // ---- Theme art ----
-  function wreathSvg() {
-    const leaves = [];
-    for (let i = 0; i < 28; i++) {
-      const a = i * (360 / 28);
-      const fill = ["#24503d", "#3a6e52", "#2d5e47"][i % 3];
-      leaves.push(`<ellipse cx="60" cy="24" rx="5.5" ry="12" fill="${fill}" transform="rotate(${a} 60 60) rotate(${i % 2 ? 28 : -28} 60 24)"/>`);
+  // ---- Falling / floating decoration (snow, petals, …), styled per kind in calendar.css ----
+  let particleKind = "";
+  function makeParticles(spec) {
+    const el = $("particles");
+    const kind = spec ? spec.kind : "";
+    if (kind === particleKind) return;
+    particleKind = kind;
+    el.dataset.kind = kind;
+    el.hidden = !kind;
+    if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.replaceChildren();
+      return;
     }
-    const berries = [20, 75, 130, 200, 250, 310].map((a) => {
-      const r = (a * Math.PI) / 180;
-      return `<circle cx="${(60 + 36 * Math.sin(r)).toFixed(1)}" cy="${(60 - 36 * Math.cos(r)).toFixed(1)}" r="3.2" fill="#a3263a"/>`;
-    });
-    const gold = [45, 105, 165, 225, 285, 345].map((a) => {
-      const r = (a * Math.PI) / 180;
-      return `<circle cx="${(60 + 40 * Math.sin(r)).toFixed(1)}" cy="${(60 - 40 * Math.cos(r)).toFixed(1)}" r="1.8" fill="#d8b86a"/>`;
-    });
-    return `<svg viewBox="0 0 120 120">${leaves.join("")}${berries.join("")}${gold.join("")}` +
-      `<g fill="#9b2335"><path d="M60 96 L44 88 Q40 96 44 104 Z"/><path d="M60 96 L76 88 Q80 96 76 104 Z"/>` +
-      `<path d="M58 97 L50 116 L55 113 L58 118 L60 98 Z"/><path d="M62 97 L70 116 L65 113 L62 118 L60 98 Z"/></g>` +
-      `<circle cx="60" cy="96" r="4" fill="#b83246"/></svg>`;
-  }
-
-  function sunriseSvg() {
-    const plum = (x, y, s) => {
-      const petals = [0, 72, 144, 216, 288].map((a) =>
-        `<circle cx="${x}" cy="${y - 5 * s}" r="${4.2 * s}" transform="rotate(${a} ${x} ${y})"/>`).join("");
-      return `<g fill="#f2c4c4">${petals}</g><circle cx="${x}" cy="${y}" r="${1.8 * s}" fill="#d4a94f"/>`;
-    };
-    return `<svg viewBox="0 0 180 110">` +
-      `<circle cx="90" cy="54" r="32" fill="#c0392b"/>` +
-      `<g fill="#d8b86a"><rect x="22" y="62" width="78" height="8" rx="4"/><rect x="74" y="76" width="86" height="8" rx="4"/>` +
-      `<rect x="40" y="90" width="56" height="6" rx="3" opacity=".7"/></g>` +
-      `<path d="M8 30 Q20 22 30 30" stroke="#5a3a2a" stroke-width="1.6" fill="none"/>` +
-      plum(30, 30, 1) + plum(16, 44, 0.8) + plum(160, 26, 0.9) + `</svg>`;
-  }
-
-  function makeSnow() {
-    const flakes = [];
-    for (let i = 0; i < 28; i++) {
-      const size = (2 + Math.random() * 3.5).toFixed(1);
-      flakes.push(`<span style="left:${(Math.random() * 100).toFixed(1)}%;width:${size}px;height:${size}px;` +
-        `animation-duration:${(9 + Math.random() * 10).toFixed(1)}s,${(3 + Math.random() * 3).toFixed(1)}s;` +
-        `animation-delay:-${(Math.random() * 18).toFixed(1)}s,-${(Math.random() * 3).toFixed(1)}s;opacity:${(0.35 + Math.random() * 0.5).toFixed(2)}"></span>`);
-    }
-    $("snow").innerHTML = flakes.join("");
+    const r = (a, b) => (a + Math.random() * (b - a)).toFixed(1);
+    el.innerHTML = Array.from({ length: spec.count || 20 }, () =>
+      `<span style="--x:${r(0, 100)}%;--s:${r(0.6, 1.4)};--d:${r(9, 19)}s;--w:${r(3, 6)}s;--delay:-${r(0, 18)}s;--o:${r(0.35, 0.85)}"></span>`).join("");
   }
 
   // Offline start for the home-screen app (see sw.js)
   if ("serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    const register = () => navigator.serviceWorker.register("sw.js").catch(() => {});
+    if (document.readyState === "complete") register();
+    else addEventListener("load", register, { once: true }); // after the page, so it doesn't compete with first load
   }
 
   boot();

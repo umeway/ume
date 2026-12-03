@@ -6,8 +6,9 @@
 /* ---- Themes ---- */
 :root {
   color-scheme: light;
-  --serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
-  --latin: "Cormorant Garamond", "Shippori Mincho", "Hiragino Mincho ProN", serif;
+  /* system fonts only (no downloads): every iPhone and Mac has Hiragino Mincho and these latin serifs */
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+  --latin: "Hoefler Text", "Baskerville", "Georgia", "Hiragino Mincho ProN", serif;
   --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
   /* result colours — identical in both themes */
@@ -135,36 +136,39 @@ button {
 .page {
   position: relative;
   z-index: 1;
-  max-width: 720px;
+  max-width: calc(720px + env(safe-area-inset-left) + env(safe-area-inset-right)); /* landscape notch eats the padding, not the content */
   margin: 0 auto;
-  padding: calc(14px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: calc(14px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
-/* ---- Snow (December only) ---- */
-.snow {
+/* ---- Falling / floating decoration, one look per data-kind (set by the month theme) ----
+   Each span gets --x (left), --s (scale), --d (fall time), --w (sway time), --delay, --o (opacity). */
+.particles {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  contain: strict;
 }
 
-.snow span {
+.particles span {
   position: absolute;
-  top: -10px;
-  border-radius: 50%;
-  background: #fff;
-  animation-name: fall, sway;
-  animation-timing-function: linear, ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: normal, alternate;
+  top: -24px;
+  left: var(--x);
+  opacity: var(--o);
+  will-change: transform;
+  animation: fall var(--d) linear var(--delay) infinite, sway var(--w) ease-in-out var(--delay) infinite alternate;
 }
 
-@keyframes fall { to { transform: translateY(105vh); } }
+@keyframes fall { to { transform: translateY(calc(100vh + 48px)) rotate(var(--spin, 0deg)); } }
 @keyframes sway { from { translate: -12px 0; } to { translate: 12px 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .snow span { animation: none; top: auto; bottom: 0; opacity: 0.15 !important; }
+.particles[data-kind="snow"] span {
+  width: calc(4px * var(--s));
+  height: calc(4px * var(--s));
+  border-radius: 50%;
+  background: #fff;
 }
 
 /* ---- Hero (Mincho) ---- */
@@ -175,33 +179,32 @@ button {
 }
 
 .hero-art {
-  width: 78px;
-  height: 78px;
-  margin: 0 auto 2px;
+  display: flex;
+  justify-content: center;
+  height: 84px;
+  margin: 0 auto 4px;
   animation: rise 0.8s ease-out both;
 }
+.hero-art svg { display: block; height: 100%; width: auto; max-width: 70vw; }
 
-[data-theme="newyear"] .hero-art { width: 132px; }
-.hero-art svg { display: block; width: 100%; height: 100%; }
-
+/* 和風月名 etc.: spaced Mincho; .is-latin (e.g. Merry Christmas) uses the latin italic */
 .hero-kicker {
   margin: 0;
   color: var(--gold);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  padding-left: 0.4em; /* balance the letter-spacing */
+  animation: rise 0.8s 0.1s ease-out both;
+}
+.hero-kicker.is-latin {
   font-family: var(--latin);
   font-size: 1.3rem;
   font-style: italic;
   font-weight: 500;
   letter-spacing: 0.04em;
-  animation: rise 0.8s 0.1s ease-out both;
-}
-
-[data-theme="newyear"] .hero-kicker {
-  font-family: var(--serif);
-  font-style: normal;
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: 0.4em;
-  padding-left: 0.4em; /* balance the letter-spacing */
+  padding-left: 0;
 }
 
 .hero-title {
@@ -223,7 +226,6 @@ button {
 }
 .hero-group:empty { display: none; }
 [data-theme="plain"] .hero { padding-top: 18px; }
-[data-theme="plain"] .hero-kicker { font-style: normal; font-weight: 600; letter-spacing: 0.12em; }
 [data-theme="plain"] .panel::before { display: none; }
 
 @keyframes rise {
@@ -321,7 +323,7 @@ button {
 }
 
 /* brush picker */
-.segmented--brush button { min-height: 50px; font-size: 1.5rem; line-height: 1; }
+.segmented--brush button { min-height: 46px; font-size: 1.5rem; line-height: 1; }
 .segmented--brush .brush--clear { font-size: 1rem; }
 .segmented--brush .brush--o[aria-checked="true"] { color: var(--best); background: var(--best-bg); }
 .segmented--brush .brush--a[aria-checked="true"] { color: var(--maybe); background: var(--maybe-bg); }
@@ -346,7 +348,7 @@ button {
 /* ---- Progress (edit mode) ---- */
 .my-progress {
   margin: 12px 0 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--me) 8%, var(--card));
   font-size: 0.95rem;
@@ -362,14 +364,18 @@ button {
 /* ---- Calendar ---- */
 .calendar { padding: 12px 8px; }
 
-/* brush bar sticks to the top of the screen while the calendar scrolls by */
+/* the gold inner rule would touch the day cells on small phones */
+.calendar::before { display: none; }
+
+/* brush bar sticks to the top of the screen while the calendar scrolls by; the top edge shows whose answers these are */
 .brushbar {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top, 0);
   z-index: 3;
   margin: -12px -8px 10px;
-  padding: 10px;
+  padding: 8px;
   border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 3px 0 var(--me);
   border-radius: 16px 16px 0 0;
   background: color-mix(in srgb, var(--card) 94%, transparent);
   -webkit-backdrop-filter: blur(8px);
@@ -377,11 +383,14 @@ button {
 }
 
 .brushbar-hint {
-  margin: 0 2px 8px;
+  margin: 2px 2px 6px;
+  overflow: hidden;
   color: var(--soft);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* month switcher: both months always visible at the top of the calendar; the current one is filled */
@@ -398,7 +407,6 @@ button {
   grid-auto-flow: column;
   grid-auto-columns: minmax(96px, 30%);
   overflow-x: auto;
-  margin-bottom: 2px;
   margin: 0 -6px -4px;
   padding: 2px 6px 18px;
   scroll-padding: 0 6px;
@@ -515,8 +523,9 @@ button {
 .day-holiday {
   position: absolute;
   top: 5px;
+  left: 2.6em; /* never runs into a two-digit day number */
   right: 4px;
-  max-width: 55%;
+  text-align: right;
   overflow: hidden;
   color: var(--sun);
   font-size: 0.6rem;
@@ -544,7 +553,7 @@ button {
 }
 
 .day-person { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow: hidden; }
-.day-person i { color: var(--soft); font-size: 0.58rem; font-style: normal; font-weight: 600; }
+.day-person i { color: var(--soft); font-size: 0.6875rem; font-style: normal; font-weight: 600; }
 .day-person b { color: var(--text); font-size: 0.8rem; font-weight: 800; }
 .day-person[data-mark="none"] b { color: var(--soft); font-weight: 500; opacity: 0.6; }
 
@@ -638,6 +647,14 @@ button {
 #undo { display: block; margin: 8px auto 0; }
 
 /* ---- Detail / summary ---- */
+/* the tapped day's answers stay on screen at the bottom instead of below the fold */
+.detail {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 4;
+  box-shadow: 0 -2px 24px rgba(0, 0, 0, 0.18), var(--shadow);
+}
+
 .detail-head {
   display: flex;
   align-items: center;
@@ -677,9 +694,10 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.9rem;
   font-weight: 800;
   flex: none;
 }
@@ -700,8 +718,8 @@ button {
   font-weight: 600;
 }
 
+.sync-status:empty { display: none; }
 .sync-status {
-  min-height: 1em;
   margin: 8px 0 0;
   color: var(--accent);
   font-size: 0.85rem;
@@ -744,7 +762,6 @@ button {
 
 @media (max-width: 559px) {
   .day-holiday { display: none; }
-  .day-people { font-size: 0.92em; }
 }
 
 @media (min-width: 560px) {
@@ -792,3 +809,535 @@ body.is-loading .page { visibility: hidden; animation: reveal 0s 4s forwards; } 
 }
 .day-people[hidden] { display: grid !important; visibility: hidden; } /* keep cell height steady */
 .toast { white-space: nowrap; }
+.sync-status { text-wrap: balance; }
+.day-holiday.is-event { color: var(--soft); }
+
+/* every month's kicker sits on the same line height, so switching months doesn't nudge the page */
+.hero-kicker { min-height: 32px; line-height: 32px; }
+
+/* today's filled day number makes room for a special-day mark */
+.is-today.is-special::after { top: 1px; right: 1px; transform: scale(0.8); transform-origin: top right; }
+
+/* dark pages: a light toast, or it disappears into the background */
+[data-theme="hanabi"] .toast, [data-theme="tsukimi"] .toast, [data-theme="xmas"] .toast { background: var(--card); color: var(--text); }
+
+/* edit mode: the days matter, the illustration doesn't */
+.is-editing .hero-art { display: none; }
+.is-editing .hero { padding-bottom: 8px; }
+
+/* phones: a smaller illustration so the calendar starts higher */
+@media (max-width: 430px) {
+  .hero-art { height: 64px; }
+}
+@media (max-height: 700px) {
+  .hero-art { height: 52px; }
+}
+/* landscape phones: hero shrinks to a title line */
+@media (max-height: 500px) {
+  .hero-art, .hero-kicker, .hero-group { display: none; }
+  .hero { padding: 4px 0 8px; }
+  .hero-title { font-size: 1.3rem; }
+  .day, .day-blank { min-height: 70px; }
+  .brushbar-hint { display: none; }
+  .segmented--brush button { min-height: 40px; }
+}
+
+/* press feedback on the pickers */
+.segmented button:active { background: color-mix(in srgb, var(--card) 60%, var(--card-2)); }
+
+/* ==== Month themes 2月–11月 (1月 newyear and 12月 xmas are above). Kept last so their ornaments override the base ones. ==== */
+/* ---- 2月–11月 ---- */
+/* 2月 如月 — 梅・節分: cool washi, 水墨 ink accent, 紅梅 crimson kicker */
+body[data-theme="kisaragi"] {
+  --bg: #f4f1ec;
+  --bg-deep: #ebe5dd;
+  --bg-glow: rgba(163, 53, 79, 0.08);
+  --on-bg: #2b2327;
+  --on-bg-soft: rgba(43, 35, 39, 0.76);
+  --gold: #a3354f;
+  --gold-soft: #dcb0ba;
+  --card: #fffdfa;
+  --card-2: #f4efe9;
+  --text: #27211f;
+  --soft: #5c5150;
+  --line: #e6ddd5;
+  --accent: #3b3238;
+  --sat: #2f5587;
+  --sun: #a82c3f;
+  --tab-bg: rgba(163, 53, 79, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='%23a3354f' fill-opacity='.045'%3E%3Ccircle cx='16.0' cy='12.1' r='3.4'/%3E%3Ccircle cx='19.7' cy='14.8' r='3.4'/%3E%3Ccircle cx='18.3' cy='19.2' r='3.4'/%3E%3Ccircle cx='13.7' cy='19.2' r='3.4'/%3E%3Ccircle cx='12.3' cy='14.8' r='3.4'/%3E%3Ccircle cx='16' cy='16' r='1.5'/%3E%3Ccircle cx='48.0' cy='45.0' r='2.6'/%3E%3Ccircle cx='50.8' cy='47.1' r='2.6'/%3E%3Ccircle cx='49.8' cy='50.4' r='2.6'/%3E%3Ccircle cx='46.2' cy='50.4' r='2.6'/%3E%3Ccircle cx='45.2' cy='47.1' r='2.6'/%3E%3Ccircle cx='48' cy='48' r='1.2'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 64px 64px,
+    var(--bg);
+}
+
+/* 節分: a tiny wooden 枡 with two roasted beans */
+.is-special-m02-setsubun::after {
+  content: "";
+  top: 6px;
+  right: 5px;
+  width: 12px;
+  height: 8px;
+  border: 1.5px solid #9a7444;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+  background:
+    radial-gradient(circle at 30% 30%, #b98a4e 1.8px, transparent 2.1px),
+    radial-gradient(circle at 72% 40%, #b98a4e 1.8px, transparent 2.1px);
+}
+.is-special-m02-heart::after { content: "♥"; color: #c4415f; font-size: 0.65rem; }
+
+/* 3月 弥生 — 桃の節句: peach paper with a faint 菱 lattice, 桃 rose accent, 菱餅 green kicker */
+body[data-theme="yayoi"] {
+  --bg: #fbf0ea;
+  --bg-deep: #f6e3d9;
+  --bg-glow: rgba(232, 138, 160, 0.14);
+  --on-bg: #3a2224;
+  --on-bg-soft: rgba(58, 34, 36, 0.76);
+  --gold: #557a3c;
+  --gold-soft: #b9d0a6;
+  --card: #fffbf8;
+  --card-2: #faede6;
+  --text: #2d1f1f;
+  --soft: #654f4b;
+  --line: #f0d9cf;
+  --accent: #b03f50;
+  --sat: #2f5587;
+  --sun: #ad2c34;
+  --tab-bg: rgba(176, 63, 80, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='20'%3E%3Cg fill='none' stroke='%23b03f50' stroke-opacity='.05' stroke-width='1'%3E%3Cpath d='M16 0 L32 10 L16 20 L0 10 Z'/%3E%3Cpath d='M16 6 L22.4 10 L16 14 L9.6 10 Z' stroke='%23557a3c' stroke-opacity='.08'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 32px 20px,
+    var(--bg);
+}
+
+/* ひな祭り: a tiny 菱餅 — pink, white, green */
+.is-special-m03-hina::after {
+  content: "";
+  top: 5px;
+  right: 4px;
+  width: 12px;
+  height: 9px;
+  background: linear-gradient(#e88aa0 0 34%, #fffaf5 34% 64%, #7fa865 64%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.is-special-m03-white::after { content: "♡"; color: var(--accent); font-size: 0.75rem; font-weight: 700; }
+
+/* 4月 卯月 — 桜: blush paper with stray petals, 紅桜 rose accent, falling petals */
+body[data-theme="uzuki"] {
+  --bg: #faf2f3;
+  --bg-deep: #f3e4e7;
+  --bg-glow: rgba(232, 150, 172, 0.18);
+  --on-bg: #3a2630;
+  --on-bg-soft: rgba(58, 38, 48, 0.76);
+  --gold: #9b5670;
+  --gold-soft: #e2b9c6;
+  --card: #fffcfc;
+  --card-2: #f9eef0;
+  --text: #2c2226;
+  --soft: #634f57;
+  --line: #efdde2;
+  --accent: #963a5e;
+  --sat: #2f5587;
+  --sun: #b0283c;
+  --tab-bg: rgba(150, 58, 94, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(100% 55% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='%23d9768f' fill-opacity='.05'%3E%3Cpath d='M0 0 C-6 -3 -7 -10 -3 -13 L0 -11 L3 -13 C7 -10 6 -3 0 0 Z' transform='translate(18 26) rotate(-25)'/%3E%3Cpath d='M0 0 C-6 -3 -7 -10 -3 -13 L0 -11 L3 -13 C7 -10 6 -3 0 0 Z' transform='translate(60 66) rotate(140) scale(.8)'/%3E%3Cpath d='M0 0 C-6 -3 -7 -10 -3 -13 L0 -11 L3 -13 C7 -10 6 -3 0 0 Z' transform='translate(64 18) rotate(60) scale(.6)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 80px 80px,
+    var(--bg);
+}
+
+/* falling sakura petals: tumble slowly as they fall */
+.particles[data-kind="m04-petal"] span {
+  width: calc(11px * var(--s));
+  height: calc(10px * var(--s));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -14 16 15'%3E%3Cpath d='M0 0 C-6 -3 -7 -10 -3 -13 L0 -11 L3 -13 C7 -10 6 -3 0 0 Z' fill='%23f2b3c3'/%3E%3C/svg%3E") center / contain no-repeat;
+  --spin: 300deg;
+}
+.particles[data-kind="m04-petal"] span:nth-child(2n) { --spin: -240deg; }
+.particles[data-kind="m04-petal"] span:nth-child(3n) { --spin: 420deg; }
+
+/* 5月 皐月 — 新緑・こいのぼり: fresh green paper with faint 麻の葉, 藍 indigo accent, 若葉 green kicker */
+body[data-theme="satsuki"] {
+  --bg: #eff4e8;
+  --bg-deep: #e2ebd6;
+  --bg-glow: rgba(127, 174, 106, 0.18);
+  --on-bg: #1f2a22;
+  --on-bg-soft: rgba(31, 42, 34, 0.76);
+  --gold: #4b7a33;
+  --gold-soft: #b7d0a2;
+  --card: #fcfdf9;
+  --card-2: #f1f4eb;
+  --text: #1f2620;
+  --soft: #4f5a50;
+  --line: #dbe5d0;
+  --accent: #29497a;
+  --sat: #29497a;
+  --sun: #b3261e;
+  --tab-bg: rgba(75, 122, 51, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='41.57'%3E%3Cpath d='M24 41.57L12 20.78M36 20.78L24 41.57M36 20.78L24 13.86M12 20.78L12 34.64M12 20.78L12 6.93M0 41.57L-12 20.78M36 20.78L24 27.71M24 41.57L36 34.64M24 41.57L12 34.64M12 20.78L0 0M24 41.57L24 27.71M36 -20.78L24 0M12 20.78L24 13.86M0 41.57L12 34.64M24 0L48 0M24 0L12 6.93M0 41.57L0 27.71M-12 20.78L0 13.86M12 20.78L24 27.71M0 0L24 0M24 0L12 20.78M24 0L12 -20.78M12 20.78L36 20.78M-12 20.78L0 27.71M24 0L12 -6.93M-12 20.78L12 20.78M24 0L24 13.86M24 0L24 -13.86M36 20.78L24 0M0 0L0 13.86M24 0L36 6.93M12 -20.78L0 0M-24 0L0 0M0 0L-12 6.93M0 0L12 6.93M0 0L-12 20.78M0 0L-12 -20.78M12 20.78L0 41.57M12 20.78L0 13.86M24 0L36 -6.93M12 20.78L0 27.71M0 0L12 -6.93M0 0L0 -13.86' fill='none' stroke='%234b7a33' stroke-opacity='.06' stroke-width='.8'/%3E%3C/svg%3E") 0 0 / 24px 41.57px,
+    var(--bg);
+}
+
+/* こどもの日: a tiny blue carp */
+.is-special-m05-koi::after {
+  content: "";
+  top: 6px;
+  right: 4px;
+  width: 13px;
+  height: 7px;
+  background: #3e6fb0;
+  clip-path: polygon(0 50%, 18% 5%, 72% 18%, 100% 0, 88% 50%, 100% 100%, 72% 82%, 18% 95%);
+}
+/* 母の日: a red carnation */
+.is-special-m05-carnation::after { content: "✿"; color: #c23b4b; font-size: 0.85rem; }
+
+/* 6月 水無月 — 紫陽花・梅雨: cool blue paper with faint 七宝, 紫陽花 violet accent, soft rain */
+body[data-theme="minazuki"] {
+  --bg: #edeff6;
+  --bg-deep: #e0e4f0;
+  --bg-glow: rgba(143, 134, 200, 0.18);
+  --on-bg: #1f2238;
+  --on-bg-soft: rgba(31, 34, 56, 0.76);
+  --gold: #5856a0;
+  --gold-soft: #bdbbe0;
+  --card: #fdfdff;
+  --card-2: #eff0f7;
+  --text: #1f2130;
+  --soft: #4f5268;
+  --line: #dde0ec;
+  --accent: #4d4590;
+  --sat: #2f5587;
+  --sun: #b3263a;
+  --tab-bg: rgba(77, 69, 144, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%235856a0' stroke-opacity='.05' stroke-width='1'%3E%3Ccircle r='14'/%3E%3Ccircle cx='28' r='14'/%3E%3Ccircle cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 28px 28px,
+    var(--bg);
+}
+
+/* 父の日: a small navy necktie */
+.is-special-m06-father::after {
+  content: "";
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 12px;
+  background: #3e5f9a;
+  clip-path: polygon(25% 0, 75% 0, 62% 22%, 88% 78%, 50% 100%, 12% 78%, 38% 22%);
+}
+/* 夏至: a thin gold sun ring */
+.is-special-m06-geshi::after {
+  content: "";
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #c9a24f;
+  border-radius: 50%;
+}
+
+/* 梅雨: a few thin, slanted rain streaks, falling faster than snow and without the sway */
+.particles[data-kind="m06-rain"] span {
+  width: 1px;
+  height: calc(22px * var(--s));
+  background: linear-gradient(transparent, rgba(88, 86, 160, 0.55));
+  opacity: calc(var(--o) * 0.6);
+  rotate: 10deg;
+  animation: fall calc(var(--d) / 6) linear var(--delay) infinite;
+}
+
+/* 7月 七夕 — airy indigo and white, 朝顔 blue, a faint 天の川 across the top */
+body[data-theme="tanabata"] {
+  --bg: #eef2f9;
+  --bg-deep: #e3e9f4;
+  --bg-glow: rgba(54, 83, 180, 0.12);
+  --on-bg: #1b2550;
+  --on-bg-soft: rgba(27, 37, 80, 0.78);
+  --gold: #8d6b2a;
+  --gold-soft: #d6c394;
+  --card: #fbfcff;
+  --card-2: #eef1f8;
+  --text: #1c2140;
+  --soft: #4a5374;
+  --line: #d9dfee;
+  --accent: #2c4796;
+  --sat: #2a50a0;
+  --sun: #b0283f;
+  --tab-bg: rgba(44, 71, 150, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    linear-gradient(168deg, transparent 8%, rgba(120, 142, 214, 0.13) 16%, rgba(255, 255, 255, 0.5) 20%, rgba(120, 142, 214, 0.1) 25%, transparent 34%) 0 0 / 100% 900px no-repeat,
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cg fill='%232c4796' fill-opacity='.16'%3E%3Ccircle cx='9' cy='14' r='1'/%3E%3Ccircle cx='47' cy='7' r='.7'/%3E%3Ccircle cx='60' cy='41' r='1.1'/%3E%3Ccircle cx='24' cy='55' r='.7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 72px 72px,
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background-color: var(--bg-deep);
+}
+
+/* 短冊 on 七夕 */
+.is-special-m7-tanzaku::after {
+  content: "";
+  top: 5px;
+  right: 7px;
+  width: 5px;
+  height: 11px;
+  border-radius: 1px;
+  background: #c4485c;
+  box-shadow: -4px 2px 0 -1px #3653b4;
+  transform: rotate(6deg);
+}
+@media (max-width: 375px) {
+  .is-special-m7-tanzaku::after { top: 3px; right: 4px; width: 4px; height: 9px; box-shadow: -3px 2px 0 -1px #3653b4; }
+}
+
+/* 8月 花火 — deep summer-night navy, warm glow; cards stay light */
+body[data-theme="hanabi"] {
+  --bg: #141c38;
+  --bg-deep: #0b1024;
+  --bg-glow: rgba(242, 160, 110, 0.16);
+  --on-bg: #f5efe4;
+  --on-bg-soft: rgba(245, 239, 228, 0.78);
+  --gold: #e2b65e;
+  --gold-soft: #ecd3a0;
+  --card: #fbf8f1;
+  --card-2: #f1ede3;
+  --text: #22211f;
+  --soft: #57524a;
+  --line: #e2dbcb;
+  --accent: #a8322c;
+  --sat: #2f5587;
+  --sun: #a8262f;
+  --tab-bg: rgba(255, 255, 255, 0.07);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--card);
+  --tab-on-text: var(--bg);
+  background:
+    radial-gradient(110% 55% at 50% -8%, var(--bg-glow), transparent 62%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='12' cy='18' r='.8' fill-opacity='.35'/%3E%3Ccircle cx='58' cy='9' r='.6' fill-opacity='.25'/%3E%3Ccircle cx='76' cy='52' r='.9' fill-opacity='.3'/%3E%3Ccircle cx='31' cy='70' r='.6' fill-opacity='.22'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 90px 90px,
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background-color: var(--bg-deep);
+}
+html:has(body[data-theme="hanabi"]) { background: #0b1024; }
+[data-theme="hanabi"] .sync-status { color: var(--gold-soft); }
+
+/* embers drifting down after the show */
+.particles[data-kind="m8-spark"] span {
+  width: calc(3px * var(--s));
+  height: calc(3px * var(--s));
+  border-radius: 50%;
+  background: #f2cf7e;
+}
+.particles[data-kind="m8-spark"] span:nth-child(3n) { background: #ff9f96; }
+.particles[data-kind="m8-spark"] span:nth-child(4n) { background: #b9d4ff; }
+
+/* お盆: a small 提灯 */
+.is-special-m8-lantern::after {
+  content: "";
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #c94a32, #e0703e 50%, #c94a32);
+  border-block: 2px solid #3a2a20;
+}
+@media (max-width: 375px) {
+  .is-special-m8-lantern::after { top: 3px; right: 3px; width: 6px; height: 9px; border-block-width: 1.5px; }
+}
+
+/* 9月 お月見 — twilight indigo-violet with moonlight at the top; cards stay light */
+body[data-theme="tsukimi"] {
+  --bg: #2c2c52;
+  --bg-deep: #1b1b3a;
+  --bg-glow: rgba(246, 232, 184, 0.17);
+  --on-bg: #f4efe2;
+  --on-bg-soft: rgba(244, 239, 226, 0.78);
+  --gold: #e4c77c;
+  --gold-soft: #eedcac;
+  --card: #fbf8f0;
+  --card-2: #f0ece3;
+  --text: #25232b;
+  --soft: #56505f;
+  --line: #e0dacb;
+  --accent: #4a3c7c;
+  --sat: #2f5587;
+  --sun: #ad2a36;
+  --tab-bg: rgba(255, 255, 255, 0.07);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--card);
+  --tab-on-text: var(--bg);
+  background:
+    radial-gradient(70% 40% at 62% -4%, var(--bg-glow), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110'%3E%3Cg fill='%23f6e8b8'%3E%3Ccircle cx='17' cy='23' r='.8' fill-opacity='.3'/%3E%3Ccircle cx='80' cy='14' r='.6' fill-opacity='.22'/%3E%3Ccircle cx='95' cy='71' r='.8' fill-opacity='.26'/%3E%3Ccircle cx='42' cy='90' r='.5' fill-opacity='.2'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 110px 110px,
+    linear-gradient(180deg, #34325c 0%, var(--bg) 30%, var(--bg-deep) 100%);
+  background-color: var(--bg-deep);
+}
+html:has(body[data-theme="tsukimi"]) { background: #1b1b3a; }
+[data-theme="tsukimi"] .sync-status { color: var(--gold-soft); }
+
+/* 十五夜: a small full moon */
+.is-special-m9-moon::after {
+  content: "";
+  top: 5px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #f7e7a8, #e2bd5a);
+  box-shadow: 0 0 0 2px var(--card-2), 0 0 0 3px #d9c88f;
+}
+@media (max-width: 375px) {
+  .is-special-m9-moon::after { top: 3px; right: 3px; width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--card-2), 0 0 0 2.5px #d9c88f; }
+}
+
+/* 10月 紅葉 — warm washi, persimmon accent, faint 流水 */
+body[data-theme="momiji"] {
+  --bg: #f8efe3;
+  --bg-deep: #f1e2cf;
+  --bg-glow: rgba(200, 69, 42, 0.1);
+  --on-bg: #3a1d10;
+  --on-bg-soft: rgba(58, 29, 16, 0.76);
+  --gold: #a4612a;
+  --gold-soft: #ddb88f;
+  --card: #fffcf7;
+  --card-2: #f7eee2;
+  --text: #2b1d15;
+  --soft: #5e4a3c;
+  --line: #ecdac4;
+  --accent: #b03f1c;
+  --sat: #2f5587;
+  --sun: #b0281e;
+  --tab-bg: rgba(176, 63, 28, 0.08);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='28'%3E%3Cpath d='M0 14 C16 4 16 24 32 14 S48 4 64 14' fill='none' stroke='%23a4612a' stroke-opacity='.08' stroke-width='1'/%3E%3C/svg%3E") 0 0 / 64px 28px,
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background-color: var(--bg-deep);
+}
+
+/* falling maple leaves, slow spin */
+.particles[data-kind="m10-leaf"] span {
+  width: calc(14px * var(--s));
+  height: calc(14px * var(--s));
+  background: #c8452a;
+  clip-path: polygon(43% 87%,35% 90%,21% 95%,30% 84%,38% 78%,19% 75%,0% 66%,21% 64%,34% 66%,21% 51%,11% 29%,32% 42%,43% 54%,42% 32%,50% 5%,58% 32%,57% 54%,68% 42%,89% 29%,79% 51%,66% 66%,79% 64%,100% 66%,81% 75%,62% 78%,70% 84%,79% 95%,65% 90%,57% 87%);
+  --spin: 320deg;
+}
+.particles[data-kind="m10-leaf"] span:nth-child(2n) { background: #d9772b; --spin: -280deg; }
+.particles[data-kind="m10-leaf"] span:nth-child(3n) { background: #b5322a; --spin: 220deg; }
+.particles[data-kind="m10-leaf"] span:nth-child(5n) { background: #e09a3a; }
+
+/* ハロウィン: a tiny pumpkin; 十五夜 (2028): a small moon */
+.is-special-m10-pumpkin::after {
+  content: "";
+  top: 6px;
+  right: 6px;
+  width: 11px;
+  height: 9px;
+  border-radius: 45%;
+  background: radial-gradient(ellipse 30% 60% at 50% 50%, #c25a1c 40%, transparent 42%), #e07a2c;
+  box-shadow: inset 3px 0 0 -1px #c86a24, inset -3px 0 0 -1px #c86a24;
+}
+.is-special-m10-moon::after {
+  content: "";
+  top: 5px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #f7e7a8, #e2bd5a);
+  box-shadow: 0 0 0 2px var(--card-2), 0 0 0 3px #d9c88f;
+}
+@media (max-width: 375px) {
+  .is-special-m10-pumpkin::after { top: 4px; right: 3px; width: 8px; height: 7px; }
+  .is-special-m10-moon::after { top: 3px; right: 3px; width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--card-2), 0 0 0 2.5px #d9c88f; }
+}
+
+/* 11月 銀杏・七五三 — ivory with ginkgo gold, faint 七宝 */
+body[data-theme="ichou"] {
+  --bg: #f8f4e5;
+  --bg-deep: #f1e9cf;
+  --bg-glow: rgba(226, 173, 42, 0.16);
+  --on-bg: #33291a;
+  --on-bg-soft: rgba(51, 41, 26, 0.76);
+  --gold: #94700f;
+  --gold-soft: #e2cd8c;
+  --card: #fffdf6;
+  --card-2: #f5f0df;
+  --text: #2a241a;
+  --soft: #5b513d;
+  --line: #e9dfc2;
+  --accent: #86590c;
+  --sat: #2f5587;
+  --sun: #b3261e;
+  --tab-bg: rgba(148, 112, 15, 0.1);
+  --tab-text: var(--on-bg-soft);
+  --tab-on-bg: var(--accent);
+  --tab-on-text: #fff8ef;
+  background:
+    radial-gradient(90% 50% at 50% -5%, var(--bg-glow), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cg fill='none' stroke='%2394700f' stroke-opacity='.06'%3E%3Ccircle cx='0' cy='0' r='20'/%3E%3Ccircle cx='40' cy='0' r='20'/%3E%3Ccircle cx='0' cy='40' r='20'/%3E%3Ccircle cx='40' cy='40' r='20'/%3E%3Ccircle cx='20' cy='20' r='20'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 40px 40px,
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background-color: var(--bg-deep);
+}
+
+/* drifting ginkgo fans — fewer, slower turn than October's maple */
+.particles[data-kind="m11-ginkgo"] span {
+  width: calc(13px * var(--s));
+  height: calc(13px * var(--s));
+  background: #e2ad2a;
+  clip-path: polygon(50% 100%, 44% 72%, 22% 52%, 2% 30%, 14% 14%, 32% 6%, 46% 8%, 50% 22%, 54% 8%, 68% 6%, 86% 14%, 98% 30%, 78% 52%, 56% 72%);
+  --spin: 160deg;
+}
+.particles[data-kind="m11-ginkgo"] span:nth-child(2n) { background: #d49a1e; --spin: -200deg; }
+.particles[data-kind="m11-ginkgo"] span:nth-child(3n) { background: #eac04a; }
+
+/* 七五三: a small ginkgo leaf */
+.is-special-m11-753::after {
+  content: "";
+  top: 4px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  background: #c8901a;
+  clip-path: polygon(50% 100%, 44% 72%, 22% 52%, 2% 30%, 14% 14%, 32% 6%, 46% 8%, 50% 22%, 54% 8%, 68% 6%, 86% 14%, 98% 30%, 78% 52%, 56% 72%);
+}
+@media (max-width: 375px) {
+  .is-special-m11-753::after { top: 3px; right: 3px; width: 8px; height: 8px; }
+}
+
+/* small phones: ornaments of 1–6月 and 12月 shrink into the corner so they clear two-digit day numbers
+   (7–11月 do this in their own blocks above). Last in the file so it wins. */
+@media (max-width: 375px) {
+  .is-special-star::after, .is-special-bell::after, .is-special-sun::after, .is-special-plum::after,
+  .is-special-m02-setsubun::after, .is-special-m02-heart::after, .is-special-m03-hina::after, .is-special-m03-white::after,
+  .is-special-m05-koi::after, .is-special-m05-carnation::after, .is-special-m06-father::after, .is-special-m06-geshi::after {
+    top: 2px;
+    right: 1px;
+    transform: scale(0.72);
+    transform-origin: top right;
+  }
+  .segmented--people:not(.is-many) button[data-person=""] { flex: 0 0 auto; padding: 6px 10px; font-size: 0.8rem; }
+}

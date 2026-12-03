@@ -7,24 +7,33 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="予定調整 — 日付ごとに ○・△・✕ を入力すると、みんなの結果を自動で表示します。">
   <title>予定調整</title>
-  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="予定">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- heading fonts: loaded without blocking the first paint (system fonts show until they arrive) -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Shippori+Mincho:wght@600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="calendar.css?v=20261203g">
-  <script src="../holidays.js?v=20261203g" defer></script>
-  <script src="textdb.js?v=20261203g" defer></script>
-  <script src="calendar.js?v=20261203g" defer></script>
+  <link rel="preconnect" href="https://textdb.online" crossorigin>
+  <script>
+    // First visit: start fetching this calendar's settings now, in parallel with the scripts (calendar.js picks it up)
+    (function () {
+      var id = new URLSearchParams(location.search).get("id");
+      if (!id || !/^[\w-]{6,64}$/.test(id)) return;
+      try { if (localStorage.getItem((({ "7Qm2Vx9LpR4sKd8Hn3Wt": "ume-calendar", UQuzuRYesxpASPp4R9ve: "ume-hina-calendar" })[id] || "ume-cal:" + id) + ":config")) return; } catch (e) {}
+      window.__umeConfig = fetch("https://textdb.online/ume-cal-" + id + "-config?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); });
+    })();
+  </script>
+  <link rel="stylesheet" href="calendar.css?v=20261203l">
+  <script src="../holidays.js?v=20261203l" defer></script>
+  <script src="themes.js?v=20261203l" defer></script>
+  <script src="textdb.js?v=20261203l" defer></script>
+  <script src="calendar.js?v=20261203l" defer></script>
 </head>
 <body data-theme="plain" class="is-loading">
-  <div id="snow" class="snow" aria-hidden="true"></div>
+  <script>try { var t = localStorage.getItem("ume:theme"); if (t && /^[\w-]+$/.test(t)) document.body.dataset.theme = t; } catch (e) {}</script>
+  <div id="particles" class="particles" aria-hidden="true" hidden></div>
 
   <main class="page">
     <header class="hero">
@@ -42,7 +51,7 @@
 
     <section class="panel calendar" aria-label="カレンダー">
       <div class="brushbar edit-only">
-        <p class="brushbar-hint">記号を選び、日付をタップ（横になぞると連続）</p>
+        <p class="brushbar-hint">記号を選んで日付をタップ・横になぞると連続</p>
         <div id="brushes" class="segmented segmented--brush" role="radiogroup" aria-label="入力する記号"></div>
       </div>
 
@@ -56,7 +65,7 @@
         <span><b class="k k--best">◎</b>全員○</span>
         <span><b class="k k--maybe">△</b>△あり</span>
         <span><b class="k k--no">✕</b>✕あり</span>
-        <span><b class="k k--wait">–</b>未回答あり</span>
+        <span><b class="k k--wait">–</b>未入力あり</span>
       </p>
 
       <div class="bulkbar edit-only">
