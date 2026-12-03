@@ -1,4 +1,4 @@
-/* 12月・1月の予定 — Christmas (December) and お正月 (January) themes, iPhone Safari first.
+/* 予定調整カレンダー — Christmas (December), お正月 (January) and a plain theme for other months, iPhone Safari first.
    Type: Mincho for headings only; bold Gothic for everything you read or tap.
    Colour: result colours (green ◎ / gold △ / grey ✕) mean the same in both months;
    person colours appear only on the name picker and the editor's own ring. */
@@ -62,6 +62,25 @@ body[data-theme="newyear"] {
   --tab-text: var(--on-bg-soft);
   --tab-on-bg: var(--accent);
   --tab-on-text: #fff8ef;
+}
+
+/* every other month: quiet paper and ink */
+body[data-theme="plain"] {
+  --bg: #f3f2ee;
+  --bg-deep: #ebe9e3;
+  --bg-glow: transparent;
+  --on-bg: #23262b;
+  --on-bg-soft: rgba(35, 38, 43, 0.7);
+  --gold: #7a7468;
+  --gold-soft: #c9c4b8;
+  --card: #ffffff;
+  --card-2: #efede7;
+  --text: #23262b;
+  --soft: #5f6168;
+  --line: #e2e0da;
+  --accent: #34506f;
+  --sat: #2f5587;
+  --sun: #b3261e;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -187,12 +206,25 @@ button {
 
 .hero-title {
   margin: 0;
+  word-break: keep-all;
   font-family: var(--serif);
   font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   animation: rise 0.8s 0.18s ease-out both;
 }
+
+.hero-group {
+  margin: 4px 0 0;
+  color: var(--on-bg-soft);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.hero-group:empty { display: none; }
+[data-theme="plain"] .hero { padding-top: 18px; }
+[data-theme="plain"] .hero-kicker { font-style: normal; font-weight: 600; letter-spacing: 0.12em; }
+[data-theme="plain"] .panel::before { display: none; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
@@ -268,6 +300,9 @@ button {
 }
 
 /* name picker: colour dot + underline in the person's colour */
+.segmented--people { flex-wrap: wrap; }
+.segmented--people.is-many button { flex: 1 1 calc(25% - 4px); min-width: 0; }
+.segmented--people.is-many button[data-person=""] { flex-basis: 100%; min-height: 38px; }
 .segmented--people button[data-person=""] { font-size: 0.85rem; font-weight: 600; }
 .segmented--people button[style]::before {
   content: "";
@@ -351,10 +386,24 @@ button {
 /* month switcher: both months always visible at the top of the calendar; the current one is filled */
 .month-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--n, 2), 1fr);
   gap: 8px;
   margin: 4px 2px 10px;
 }
+
+/* four or more months: a row that scrolls sideways */
+.month-tabs.is-scroll {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(96px, 30%);
+  overflow-x: auto;
+  margin-bottom: 2px;
+  margin: 0 -6px -4px;
+  padding: 2px 6px 18px;
+  scroll-padding: 0 6px;
+  scrollbar-width: none;
+}
+.month-tabs.is-scroll::-webkit-scrollbar { display: none; }
 
 .month-tabs button {
   position: relative;
@@ -484,16 +533,16 @@ button {
   line-height: 1;
 }
 
-/* who answered what: a tiny 3-column table, initial over mark, in plain dark text */
+/* who answered what: a tiny one-column-per-person table, initial over mark, in plain dark text */
 .day-people {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--npc, 3), 1fr);
   width: 100%;
   text-align: center;
   line-height: 1.1;
 }
 
-.day-person { display: flex; flex-direction: column; align-items: center; }
+.day-person { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow: hidden; }
 .day-person i { color: var(--soft); font-size: 0.58rem; font-style: normal; font-weight: 600; }
 .day-person b { color: var(--text); font-size: 0.8rem; font-weight: 800; }
 .day-person[data-mark="none"] b { color: var(--soft); font-weight: 500; opacity: 0.6; }
@@ -546,12 +595,11 @@ button {
 .is-editing .mine-x .day-sum { color: var(--no); }
 .is-editing .day:active { transform: scale(0.96); }
 
-/* fade the other two people so mine stands out */
-body[data-person="u"] .day-person:not([data-person="u"]),
-body[data-person="t"] .day-person:not([data-person="t"]),
-body[data-person="n"] .day-person:not([data-person="n"]),
-body[data-person="h"] .day-person:not([data-person="h"]),
-body[data-person="s"] .day-person:not([data-person="s"]) { opacity: 0.4; }
+/* fade the other people so mine stands out */
+.is-editing .day-person:not(.is-me) { opacity: 0.4; }
+
+.own-note { display: block; margin-top: 8px; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
+.own-note::before { content: "● "; color: var(--me); }
 
 /* ---- One-line key under the calendar (view mode) ---- */
 .key {
@@ -599,7 +647,8 @@ body[data-person="s"] .day-person:not([data-person="s"]) { opacity: 0.4; }
 
 .detail-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(5.5em, 1fr));
+  align-items: start;
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -694,6 +743,7 @@ body[data-person="s"] .day-person:not([data-person="s"]) { opacity: 0.4; }
 
 @media (max-width: 559px) {
   .day-holiday { display: none; }
+  .day-people { font-size: 0.92em; }
 }
 
 @media (min-width: 560px) {

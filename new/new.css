@@ -1,0 +1,57 @@
+/* カレンダー管理 — reuses calendar.css (plain theme) and adds form pieces */
+.admin-status { margin: 0 0 12px; color: var(--accent); font-weight: 700; text-align: center; }
+.admin-status:empty { display: none; }
+
+.admin-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.admin-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--card-2);
+}
+.admin-list .grow { flex: 1 1 100%; min-width: 0; }
+.admin-list .sub { display: block; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
+.admin-list .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+.field { display: grid; gap: 4px; margin-bottom: 12px; font-size: 0.9rem; font-weight: 700; color: var(--soft); }
+.field-label { margin: 0 0 6px; font-size: 0.9rem; font-weight: 700; color: var(--soft); }
+.hint { margin: 0 0 12px; color: var(--soft); font-size: 0.8rem; }
+
+input[type="text"], select {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* no zoom on iPhone */
+}
+input[type="text"] { width: 100%; }
+.admin-list input[type="text"] { width: 7em; flex: 1; }
+input[type="color"] { width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+
+.months-year { margin: 0 0 4px; font-weight: 700; font-size: 0.85rem; }
+.months-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 10px; }
+.months-grid button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.months-grid button:disabled { opacity: 0.35; }
+.months-grid button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+.btn--wide { width: 100%; }
+.btn--primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.btn--small { min-height: 44px; padding: 4px 12px; font-size: 0.85rem; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
