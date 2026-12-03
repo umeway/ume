@@ -4,53 +4,75 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#f3f2ee">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>カレンダー管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✨%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="../c/calendar.css?v=20261203c">
-  <link rel="stylesheet" href="new.css?v=20261203c">
-  <script src="../c/textdb.js?v=20261203c" defer></script>
-  <script src="new.js?v=20261203c" defer></script>
+  <link rel="stylesheet" href="new.css?v=20261203f">
+  <script src="../c/textdb.js?v=20261203f" defer></script>
+  <script src="new.js?v=20261203f" defer></script>
 </head>
-<body data-theme="plain">
+<body>
   <main class="page">
-    <header class="hero">
-      <h1 class="hero-title">カレンダー管理</h1>
+    <header class="page-head">
+      <h1>カレンダー管理</h1>
     </header>
 
-    <p id="status" class="admin-status" role="status"></p>
+    <!-- loading / error / missing key -->
+    <div id="status" class="status" role="status" aria-live="polite">
+      <p id="status-text" class="status-text">読み込み中…</p>
+      <button type="button" class="btn" id="status-retry" hidden>もう一度読み込む</button>
+    </div>
 
     <div id="app" hidden>
-      <section class="panel">
-        <p class="panel-label">カレンダー</p>
-        <ul id="calendars" class="admin-list"></ul>
-        <button type="button" class="btn btn--wide" id="new-calendar">＋ 新しいカレンダー</button>
+      <section class="group" id="calendars-section" aria-labelledby="calendars-title">
+        <h2 class="group-title" id="calendars-title" tabindex="-1">カレンダー</h2>
+        <ul id="calendars" class="list"></ul>
+        <button type="button" class="btn btn--primary btn--block" id="new-calendar">＋ 新しいカレンダー</button>
       </section>
 
-      <section class="panel" id="editor" hidden>
-        <p class="panel-label" id="editor-label">新しいカレンダー</p>
-        <label class="field">
-          <span>名前（任意）</span>
-          <input id="cal-title" type="text" maxlength="40" placeholder="例：忘年会">
-        </label>
-        <p class="field-label">月（タップで選択）</p>
-        <div id="cal-months"></div>
-        <p class="field-label">メンバー</p>
-        <ul id="cal-members" class="admin-list"></ul>
-        <p class="hint">共通＝その人のほかのカレンダーと同じ予定。このグループ専用＝このカレンダーだけの予定（最初は共通の予定をコピー）。</p>
-        <div class="row">
+      <section class="group editor" id="editor" aria-labelledby="editor-label" hidden>
+        <h2 class="group-title group-title--large" id="editor-label" tabindex="-1">新しいカレンダー</h2>
+
+        <div class="card">
+          <label class="field" for="cal-title">
+            <span class="field-label">名前（任意）</span>
+            <input id="cal-title" type="text" maxlength="40" placeholder="例：忘年会" autocomplete="off">
+          </label>
+        </div>
+
+        <fieldset class="card fieldset">
+          <legend class="field-label">月</legend>
+          <p class="hint">タップで選択（複数可）</p>
+          <div id="cal-months"></div>
+        </fieldset>
+
+        <fieldset class="card fieldset fieldset--flush">
+          <legend class="field-label">メンバー</legend>
+          <ul id="cal-members" class="list list--plain"></ul>
+        </fieldset>
+        <p class="hint hint--outside">
+          <b>共通</b>：その人のほかのカレンダーと同じ予定。<br>
+          <b>このグループ専用</b>：このカレンダーだけの予定（最初は共通の予定をコピー）。
+        </p>
+
+        <div class="actionbar">
           <button type="button" class="btn" id="cal-cancel">やめる</button>
           <button type="button" class="btn btn--primary" id="cal-save">保存</button>
         </div>
       </section>
 
-      <section class="panel">
-        <p class="panel-label">人</p>
-        <ul id="people" class="admin-list"></ul>
-        <div class="row">
-          <input id="person-name" type="text" maxlength="12" placeholder="名前">
-          <button type="button" class="btn" id="person-add">＋ 追加</button>
-        </div>
+      <section class="group" id="people-section" aria-labelledby="people-title">
+        <h2 class="group-title" id="people-title">人</h2>
+        <ul id="people" class="list"></ul>
+        <form class="card add-person" id="person-form" novalidate>
+          <label class="field-label" for="person-name">人を追加</label>
+          <div class="inline">
+            <input id="person-name" type="text" maxlength="12" placeholder="名前" autocomplete="off" enterkeyhint="done">
+            <button type="submit" class="btn" id="person-add">追加</button>
+          </div>
+        </form>
       </section>
     </div>
   </main>

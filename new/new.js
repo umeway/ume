@@ -27,7 +27,30 @@
     toastTimer = setTimeout(() => $("toast").classList.remove("is-shown"), 2200);
   }
 
-  const setStatus = (text) => ($("status").textContent = text);
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Loading / error / missing-key message shown instead of the app; retry only where it can help
+  function setStatus(text, { retry = false, error = false } = {}) {
+    $("status").hidden = !text;
+    $("status").classList.toggle("is-error", error);
+    $("status-text").textContent = text;
+    $("status-retry").hidden = !retry;
+  }
+
+  // While a request is running: block double taps and say what is happening
+  async function busy(btn, label, task) {
+    const before = btn.textContent;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.textContent = label;
+    try {
+      return await task();
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.textContent = before;
+    }
+  }
 
   // ---- Admin key ----
   const fromHash = new URLSearchParams(location.hash.slice(1)).get("k");
@@ -56,13 +79,20 @@
   // ---- Calendars list ----
   function renderCalendars() {
     $("calendars").innerHTML = registry.calendars.length
-      ? registry.calendars.map((c) =>
-        `<li><span class="grow"><b>${escapeHTML(c.title || "（名前なし）")}</b>` +
-        `<span class="sub">${escapeHTML(c.summary || "")}</span></span>` +
-        `<button type="button" class="btn btn--small" data-copy="${escapeHTML(c.id)}">リンクをコピー</button>` +
-        `<a class="btn btn--small" href="${escapeHTML(linkOf(c))}" target="_blank" rel="noopener">開く</a>` +
-        `<button type="button" class="btn btn--small" data-edit="${escapeHTML(c.id)}">編集</button></li>`).join("")
-      : `<li>まだありません</li>`;
+      ? registry.calendars.map((c, i) => {
+        const label = `cal-name-${i}`; // so each 編集 / 開く button is announced with its calendar
+        return `<li class="row cal"><div class="cal-text" id="${label}">` +
+          `<p class="cal-title">${escapeHTML(c.title || "（名前なし）")}</p>` +
+          (c.summary ? `<p class="cal-sub">${escapeHTML(c.summary)}</p>` : "") +
+          (c.external ? `<p class="cal-sub">ほかのページ（ここでは編集できません）</p>` : "") + `</div>` +
+          `<div class="cal-actions">` +
+          `<button type="button" class="btn btn--small" data-copy="${escapeHTML(c.id)}" aria-describedby="${label}">リンクをコピー</button>` +
+          `<a class="btn btn--small" href="${escapeHTML(linkOf(c))}" target="_blank" rel="noopener" aria-describedby="${label}">開く</a>` +
+          // pages outside this system (e.g. the original home page) can be opened and shared, not edited here
+          (c.external ? "" : `<button type="button" class="btn btn--small" data-edit="${escapeHTML(c.id)}" aria-describedby="${label}">編集</button>`) +
+          `</div></li>`;
+      }).join("")
+      : `<li class="row empty">まだありません。下のボタンから作れます</li>`;
   }
 
   $("calendars").addEventListener("click", async (e) => {
@@ -78,7 +108,7 @@
         prompt("リンク", url);
       }
     }
-    if (edit) openEditor(edit.dataset.edit);
+    if (edit) busy(edit, "読み込み中…", () => openEditor(edit.dataset.edit));
   });
 
   // ---- Calendar editor ----
@@ -109,8 +139,23 @@
     $("cal-title").value = (config && config.title) || "";
     renderMonths();
     renderMembers();
+    // The editor takes the place of the calendar list until it is saved or cancelled
+    $("calendars-section").hidden = true;
     $("editor").hidden = false;
-    $("editor").scrollIntoView({ behavior: "smooth" });
+    document.body.classList.add("is-editing");
+    window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
+    $("editor-label").focus({ preventScroll: true });
+  }
+
+  function closeEditor() {
+    const id = editing && editing.id;
+    editing = null;
+    $("editor").hidden = true;
+    $("calendars-section").hidden = false;
+    document.body.classList.remove("is-editing");
+    // put keyboard/VoiceOver focus back on the button that opened the editor (the list may have been redrawn)
+    const opener = id ? document.querySelector(`[data-edit="${CSS.escape(id)}"]`) : $("new-calendar");
+    (opener || $("calendars-title")).focus();
   }
 
   function renderMonths() {
@@ -119,12 +164,13 @@
     const years = new Set([now.getFullYear(), now.getFullYear() + 1]);
     for (const ym of editing.months) years.add(Number(ym.slice(0, 4)));
     $("cal-months").innerHTML = [...years].sort().map((y) =>
-      `<p class="months-year">${y}年</p><div class="months-grid">` +
-      Array.from({ length: 12 }, (_, i) => {
-        const ym = `${y}-${pad(i + 1)}`;
-        const past = ym < thisMonth && !editing.months.has(ym); // past months only stay if already chosen
-        return `<button type="button" data-month="${ym}" aria-pressed="${editing.months.has(ym)}"${past ? " disabled" : ""}>${i + 1}月</button>`;
-      }).join("") + `</div>`).join("");
+      `<p class="months-year">${y}年</p><div class="months-grid" role="group" aria-label="${y}年">` +
+      Array.from({ length: 12 }, (_, i) => `${y}-${pad(i + 1)}`)
+        .filter((ym) => ym >= thisMonth || editing.months.has(ym)) // past months only appear if already chosen
+        .map((ym) => {
+          const now = ym === thisMonth ? ` aria-current="date"` : "";
+          return `<button type="button" data-month="${ym}" aria-pressed="${editing.months.has(ym)}"${now}>${Number(ym.slice(5))}月</button>`;
+        }).join("") + `</div>`).join("");
   }
 
   $("cal-months").addEventListener("click", (e) => {
@@ -139,12 +185,19 @@
   function renderMembers() {
     $("cal-members").innerHTML = registry.people.map((p) => {
       const m = editing.members.get(p.id);
-      return `<li data-person="${escapeHTML(p.id)}"><input type="checkbox" data-field="on" ${m.on ? "checked" : ""} aria-label="${escapeHTML(p.name)}を入れる">` +
-        `<span class="dot" style="background:${isColor(p.color) ? p.color : "#999"}"></span>` +
-        `<input type="text" data-field="name" maxlength="12" value="${escapeHTML(m.name)}" aria-label="表示名">` +
-        `<select data-field="mode" aria-label="予定の種類"><option value="shared" ${m.mode === "shared" ? "selected" : ""}>共通</option>` +
-        `<option value="own" ${m.mode === "own" ? "selected" : ""}>このグループ専用</option></select></li>`;
-    }).join("") || `<li>先に「人」を追加してください</li>`;
+      const pid = escapeHTML(p.id);
+      const radio = (value, text) =>
+        `<label><input type="radio" name="mode-${pid}" value="${value}" data-field="mode"${m.mode === value ? " checked" : ""}><span>${text}</span></label>`;
+      return `<li class="row member" data-person="${pid}">` +
+        `<label class="member-toggle"><input type="checkbox" data-field="on"${m.on ? " checked" : ""}>` +
+        `<span class="dot" style="background:${isColor(p.color) ? p.color : "#999"}" aria-hidden="true"></span>` +
+        `<span class="member-name">${escapeHTML(p.name)}</span></label>` +
+        `<div class="member-detail"${m.on ? "" : " hidden"}>` +
+        `<label class="field"><span class="field-label field-label--small">このカレンダーでの表示名</span>` +
+        `<input type="text" data-field="name" maxlength="12" value="${escapeHTML(m.name)}" autocomplete="off"></label>` +
+        `<div class="segmented" role="radiogroup" aria-label="${escapeHTML(p.name)}の予定">${radio("shared", "共通")}${radio("own", "このグループ専用")}</div>` +
+        `</div></li>`;
+    }).join("") || `<li class="row empty">先に「人」を追加してください（やめる → 人を追加）</li>`;
   }
 
   const onMemberInput = (e) => {
@@ -152,17 +205,16 @@
     if (!li || !editing) return;
     const m = editing.members.get(li.dataset.person);
     const field = e.target.dataset.field;
-    if (field === "on") m.on = e.target.checked;
-    else if (field === "name") m.name = e.target.value;
-    else if (field === "mode") m.mode = e.target.value;
+    if (field === "on") {
+      m.on = e.target.checked;
+      li.querySelector(".member-detail").hidden = !m.on;
+    } else if (field === "name") m.name = e.target.value;
+    else if (field === "mode" && e.target.checked) m.mode = e.target.value;
   };
   $("cal-members").addEventListener("input", onMemberInput);
   $("cal-members").addEventListener("change", onMemberInput);
 
-  $("cal-cancel").addEventListener("click", () => {
-    editing = null;
-    $("editor").hidden = true;
-  });
+  $("cal-cancel").addEventListener("click", closeEditor);
 
   $("cal-save").addEventListener("click", async () => {
     const months = [...editing.months].sort();
@@ -173,6 +225,8 @@
 
     const btn = $("cal-save");
     btn.disabled = true;
+    $("cal-cancel").disabled = true; // closing mid-save would let the finished save wipe a newer editor
+    btn.textContent = "保存中…";
     try {
       const id = (editing.id ||= randomId(16)); // a retry after a failed save reuses the same calendar
       const old = editing.config;
@@ -212,29 +266,37 @@
         : [{ id, title: config.title, summary }, ...registry.calendars];
       await writeKey(adminKey, { ...registry, calendars: next });
       registry.calendars = next; // only once saved, so a failed save leaves nothing half-done
-      editing = null;
-      $("editor").hidden = true;
       renderCalendars();
+      closeEditor();
       showToast("保存しました");
     } catch {
       showToast("保存できませんでした。もう一度試してください");
     } finally {
       btn.disabled = false;
+      $("cal-cancel").disabled = false;
+      btn.textContent = "保存";
     }
   });
 
   $("new-calendar").addEventListener("click", () => openEditor(""));
+  // Return in the title field shouldn't do anything surprising; just close the keyboard
+  $("cal-title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 
   // ---- People ----
   function renderPeople() {
     $("people").innerHTML = registry.people.map((p) =>
-      `<li data-person="${escapeHTML(p.id)}"><input type="color" value="${isColor(p.color) ? p.color : "#999999"}" aria-label="色">` +
-      `<input type="text" maxlength="12" value="${escapeHTML(p.name)}" aria-label="名前">` +
-      `<button type="button" class="btn btn--small" data-save>保存</button></li>`).join("") || `<li>まだいません</li>`;
+      `<li class="row person" data-person="${escapeHTML(p.id)}">` +
+      `<label class="swatch"><span class="sr-only">${escapeHTML(p.name)}の色</span>` +
+      `<input type="color" value="${isColor(p.color) ? p.color : "#999999"}"></label>` +
+      `<label class="person-name"><span class="sr-only">名前</span>` +
+      `<input type="text" maxlength="12" value="${escapeHTML(p.name)}" autocomplete="off"></label>` +
+      `<button type="button" class="btn btn--small" data-save>保存</button></li>`).join("") ||
+      `<li class="row empty">まだいません。下の欄から追加してください</li>`;
   }
 
   $("people").addEventListener("click", async (e) => {
-    if (!e.target.closest("[data-save]")) return;
+    const btn = e.target.closest("[data-save]");
+    if (!btn) return;
     const li = e.target.closest("[data-person]");
     const p = registry.people.find((x) => x.id === li.dataset.person);
     const name = li.querySelector('input[type="text"]').value.trim();
@@ -242,16 +304,20 @@
     const before = { name: p.name, color: p.color };
     p.name = name.slice(0, 12);
     p.color = li.querySelector('input[type="color"]').value;
-    try {
-      await saveRegistry();
-      showToast("保存しました（カレンダー内の表示名と色は各カレンダーの編集で）");
-    } catch {
-      Object.assign(p, before);
-      showToast("保存できませんでした");
-    }
+    await busy(btn, "保存中…", async () => {
+      try {
+        await saveRegistry();
+        showToast("保存しました（カレンダー内の表示名と色は各カレンダーの編集で）");
+      } catch {
+        Object.assign(p, before);
+        showToast("保存できませんでした");
+      }
+    });
   });
 
-  $("person-add").addEventListener("click", async () => {
+  $("person-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ($("person-add").disabled) return;
     const name = $("person-name").value.trim();
     if (!name) return showToast("名前を入れてください");
     const used = new Set(registry.people.map((p) => p.color));
@@ -262,24 +328,26 @@
       color: PALETTE.find((c) => !used.has(c)) || PALETTE[registry.people.length % PALETTE.length],
       availKey: `ume-avail-${id}-${randomId(16)}`,
     });
-    try {
-      await saveRegistry();
-      $("person-name").value = "";
-      renderPeople();
-      if (editing) {
-        editing.members.set(id, { on: false, name: name.slice(0, 12), mode: "shared" });
-        renderMembers();
+    await busy($("person-add"), "追加中…", async () => {
+      try {
+        await saveRegistry();
+        $("person-name").value = "";
+        renderPeople();
+        if (editing) {
+          editing.members.set(id, { on: false, name: name.slice(0, 12), mode: "shared" });
+          renderMembers();
+        }
+        showToast(`${name}さんを追加しました`);
+      } catch {
+        registry.people.pop();
+        showToast("保存できませんでした");
       }
-      showToast(`${name}さんを追加しました`);
-    } catch {
-      registry.people.pop();
-      showToast("保存できませんでした");
-    }
+    });
   });
 
   // ---- Start ----
   async function start() {
-    if (!adminKey) return setStatus("管理用リンク（#k=…）から開いてください");
+    if (!adminKey) return setStatus("管理用リンク（#k=…）から開いてください", { error: true });
     setStatus("読み込み中…");
     try {
       const data = await fetchKey(adminKey);
@@ -292,9 +360,11 @@
       renderCalendars();
       renderPeople();
     } catch {
-      setStatus("読み込めませんでした。通信を確認して開き直してください");
+      setStatus("読み込めませんでした。通信を確認してください", { retry: true, error: true });
     }
   }
+
+  $("status-retry").addEventListener("click", start);
 
   start();
 })();
